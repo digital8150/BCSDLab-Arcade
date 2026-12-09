@@ -238,6 +238,40 @@ void main () {
   outColor = vec4(color * alpha, alpha);
 }`;
 
+/**
+ * Chrome's html-in-canvas API replaced the `layoutsubtree` attribute with
+ * `content="drawable"` (canvas) + `drawable` (child), and `drawElementImage`
+ * now returns a transform that must be fed back through
+ * `updateElementGeometry` so hit-testing/layout follow the drawn image.
+ * Both shapes are handled so older Chrome builds keep working.
+ */
+function prepareHtmlInCanvas(source: HTMLCanvasElement, content: HTMLElement) {
+  if ("content" in source) {
+    source.setAttribute("content", "drawable");
+    content.setAttribute("drawable", "");
+  } else {
+    source.setAttribute("layoutsubtree", "");
+  }
+}
+
+function drawHtmlInCanvas(
+  source: HTMLCanvasElement,
+  context: CanvasRenderingContext2D,
+  content: HTMLElement,
+) {
+  const transform = (
+    context as CanvasRenderingContext2D & {
+      drawElementImage: (el: Element, x: number, y: number) => DOMMatrix | void;
+    }
+  ).drawElementImage(content, 0, 0);
+  const canvas = source as HTMLCanvasElement & {
+    updateElementGeometry?: (el: Element, o: { canvasTransform: DOMMatrix }) => void;
+  };
+  if (transform && typeof canvas.updateElementGeometry === "function") {
+    canvas.updateElementGeometry(content, { canvasTransform: transform });
+  }
+}
+
 export function supportsHtmlInCanvas(): boolean {
   if (typeof document === "undefined") return false;
   const probe = document.createElement("canvas") as PaintableCanvas;
@@ -277,10 +311,11 @@ export function createBubble(
   let wake = () => {};
 
   if (htmlInCanvas) {
+    prepareHtmlInCanvas(source!, content!);
     paintable.onpaint = () => {
       try {
         sourceCtx!.reset();
-        sourceCtx!.drawElementImage!(content, 0, 0);
+        drawHtmlInCanvas(source!, sourceCtx!, content!);
         contentDirty = true;
         wake();
       } catch {}

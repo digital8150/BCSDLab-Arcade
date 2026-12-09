@@ -2,6 +2,11 @@
 
 Keep this file short; detailed implementation history remains in git commits.
 
+## 2026-12-09
+
+- Landing hero/footer Canvas UI breakage: Chrome's html-in-canvas API changed (`content="drawable"` + child `drawable` replaces `layoutsubtree`; `drawElementImage` returns a transform for `updateElementGeometry`). Patched all vendored `canvasui/*.tsx` + CSS selector with a dual-API shim (`prepareHtmlInCanvas`/`drawHtmlInCanvas`).
+- Not browser-verified (user checks visually). Upstream registry also rewrote Blaze (new option names: `layer`, `haze`, `colors`, ...) — vendored copies were NOT re-synced; do that deliberately if wanted.
+
 ## Current status (2026-08-16)
 
 - Product: **BCSDLab. Arcade**, a multi-tenant Unity WebGL hosting and issue-tracking platform.
