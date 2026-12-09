@@ -12,7 +12,6 @@ permissions:
   pull-requests: write
 
 env:
-  PREVIEW_HOST: upload.codingbot.kr
   PREVIEW_USER: ubuntu
 
 jobs:
@@ -48,7 +47,7 @@ jobs:
         if: steps.pr.outputs.number != ''
         env:
           SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
-          SSH_HOST: ${{ env.PREVIEW_HOST }}
+          SSH_HOST: ${{ secrets.ORACLE_HOST }}
         run: |
           set -euo pipefail
           install -d -m 700 "$HOME/.ssh"
@@ -61,7 +60,7 @@ jobs:
         id: deploy
         env:
           SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
-          SSH_HOST: ${{ env.PREVIEW_HOST }}
+          SSH_HOST: ${{ secrets.ORACLE_HOST }}
           SSH_USER: ${{ env.PREVIEW_USER }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
@@ -122,7 +121,7 @@ jobs:
       - name: Install SSH key
         env:
           SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
-          SSH_HOST: ${{ env.PREVIEW_HOST }}
+          SSH_HOST: ${{ secrets.ORACLE_HOST }}
         run: |
           set -euo pipefail
           install -d -m 700 "$HOME/.ssh"
@@ -132,7 +131,7 @@ jobs:
 
       - name: Remove isolated preview
         env:
-          SSH_HOST: ${{ env.PREVIEW_HOST }}
+          SSH_HOST: ${{ secrets.ORACLE_HOST }}
           SSH_USER: ${{ env.PREVIEW_USER }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
