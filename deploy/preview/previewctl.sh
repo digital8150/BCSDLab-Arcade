@@ -8,7 +8,7 @@ set -Eeuo pipefail
 BASE_ROOT="/home/ubuntu/arcade-previews"
 PRODUCTION_ROOT="/home/ubuntu/bcsdlabArcade/Unity-WebGL-IssuesTracker"
 PRODUCTION_ENV="$PRODUCTION_ROOT/server/.env"
-REPOSITORY_URL="https://github.com/digital8150/Unity-WebGL-IssuesTracker.git"
+REPOSITORY_URL="https://github.com/digital8150/BCSDLab-Arcade.git"
 HOST_SUFFIX="preview.codingbot.kr"
 ASSET_ROOT="/usr/local/share/arcade-preview"
 APACHE_AVAILABLE="/etc/apache2/sites-available"

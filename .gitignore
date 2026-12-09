@@ -20,3 +20,6 @@ unity/UserSettings/
 web/public/unity/
 .DS_Store
 server/storage/
+
+# Claude Code local settings
+.claude/settings.local.json

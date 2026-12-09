@@ -26,7 +26,7 @@ Keep this file short; detailed implementation history remains in git commits.
 - Check Safari/Firefox fallbacks for landing effects and Unity input; browser automation is not available in the normal verification baseline.
 - Replace/renew the HTMLInCanvas Origin Trial token before its 2026-10-20 expiry and verify landing CTA/footer behavior.
 - Add Vitest coverage for `web/`; keep server `node --test` coverage growing.
-- Add production rate limiting for `POST /api/issues` and server-side upload type validation.
+- Harden public ingestion and upload paths before wider rollout (details tracked privately).
 - Replace in-memory nonce/rate-limit state if deployment becomes multi-instance; submit/monitor the production sitemap in Search Console.
 - Add `/en` Apache routing only when translation publishing is enabled.
 
@@ -48,6 +48,17 @@ git diff --check
 - Dashboard routes require approved developers. Public play metadata and issue ingestion remain public; v2-enabled games require a signed-in member before mounting Unity.
 - SDK v2 uses short-lived game-scoped tokens and is separate from legacy HMAC; generated SDKs must not embed site JWTs or game secrets.
 - Addressables URLs use immutable `gameId` + mandatory channel; hashed filenames are immutable-cacheable, unhashed files revalidate, and content remains decoupled from the runtime SDK.
+
+## 2026-12-09 — Repo rename and public-readiness cleanup
+
+- GitHub repo renamed `Unity-WebGL-IssuesTracker` -> `BCSDLab-Arcade` (stays PUBLIC); old URL redirects. Never create a new repo under the old name.
+- Local `origin` and `deploy/preview/previewctl.sh` `REPOSITORY_URL` updated to the new URL.
+- Server path `/home/ubuntu/bcsdlabArcade/Unity-WebGL-IssuesTracker` intentionally unchanged (hardcoded in `cd-deploy.yml` and `previewctl.sh`); rename only as a coordinated production change.
+- Untracked `.claude/settings.local.json` (leaked SSH host/paths) and added it to `.gitignore`; no history rewrite.
+- History scan (192 commits, grep-based): no real secrets, only placeholders. Fork PR approval policy is `first_time_contributors`.
+- Decision: keep public (portfolio value). Open: confirm BCSDLab club consent to publish; no LICENSE yet (all rights reserved by default).
+- TODO: still-open rate limiting / upload validation items are no longer itemized in this public file; fix them before wider promotion.
+- TODO: optional rename of `issue-tracker-*` package names and stale `web-gl-game-issue-tracking-platform` wording in CLAUDE.md/AGENTS.md.
 
 ## 2026-08-16 — develop sync and Glass footer
 
