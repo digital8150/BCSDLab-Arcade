@@ -87,14 +87,26 @@ jobs:
         run: |
           set -euo pipefail
           output_file="$RUNNER_TEMP/preview-output.txt"
+          # Capture instead of streaming so the dashboard login token can be
+          # masked before anything is printed to the (public) workflow log.
           ssh -i "$HOME/.ssh/preview_key" \
             -o BatchMode=yes \
             "$SSH_USER@$SSH_HOST" \
             "sudo /usr/local/sbin/arcade-preview up '$PR_NUMBER' '$HEAD_SHA'" \
-            | tee "$output_file"
+            > "$output_file" || { rc=$?; cat "$output_file"; exit "$rc"; }
+          login="$(sed -n 's/^DASHBOARD_LOGIN=//p' "$output_file" | tail -n 1)"
+          if [[ -n "$login" ]]; then
+            echo "::add-mask::$login"
+            echo "::add-mask::${login##*token=}"
+            # Kept on the runner only; the Discord step reads it. Never exposed
+            # as a step output or in the PR comment.
+            (umask 077; printf '%s\n' "$login" > "$RUNNER_TEMP/dashboard-login.txt")
+          fi
+          grep -v '^DASHBOARD_LOGIN=' "$output_file" > "$RUNNER_TEMP/preview-public.txt" || true
+          cat "$RUNNER_TEMP/preview-public.txt"
           {
             echo 'output<<PREVIEW_OUTPUT_EOF'
-            cat "$output_file"
+            cat "$RUNNER_TEMP/preview-public.txt"
             echo 'PREVIEW_OUTPUT_EOF'
           } >> "$GITHUB_OUTPUT"
 
@@ -109,15 +121,13 @@ jobs:
           set -euo pipefail
           value() { printf '%s\n' "$DEPLOY_OUTPUT" | sed -n "s/^$1=//p" | tail -n 1; }
           url="$(value PREVIEW_URL)"
-          dashboard="$(value DASHBOARD_LOGIN)"
           body="$(cat <<EOF
           <!-- arcade-preview -->
           ### PR preview ready
 
           - URL: $url
-          - Dashboard login: $dashboard
 
-          The preview uses a disposable snapshot of production data. PR redeploys refresh the snapshot; PR close removes it.
+          The dashboard login link is posted to the team Discord channel only. The preview uses a disposable snapshot of production data. PR redeploys refresh the snapshot; PR close removes it.
           EOF
           )"
 
@@ -144,9 +154,10 @@ jobs:
         run: |
           set -euo pipefail
           url="$(printf '%s\n' "$DEPLOY_OUTPUT" | sed -n 's/^PREVIEW_URL=//p' | tail -n 1)"
+          login="$(cat "$RUNNER_TEMP/dashboard-login.txt" 2>/dev/null || true)"
           pr="$(gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" \
             --jq '{title: .title, url: .html_url, author: .user.login}')"
-          payload="$(jq -n --arg url "$url" --arg sha "${HEAD_SHA:0:7}" \
+          payload="$(jq -n --arg url "$url" --arg login "$login" --arg sha "${HEAD_SHA:0:7}" \
             --arg n "$PR_NUMBER" --argjson pr "$pr" '{
               username: "BCSDLab Arcade Preview",
               allowed_mentions: {parse: []},
@@ -158,7 +169,7 @@ jobs:
                 fields: [
                   {name: "Author", value: $pr.author, inline: true},
                   {name: "Commit", value: $sha, inline: true}
-                ]
+                ] + (if $login != "" then [{name: "Dashboard login (team only)", value: $login}] else [] end)
               }]
             }')"
           curl -fsS -H 'Content-Type: application/json' -d "$payload" "$WEBHOOK" >/dev/null
