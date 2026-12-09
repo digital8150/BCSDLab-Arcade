@@ -22,7 +22,8 @@
    Inside a fixed-height section that turns it into its own scroll container
    and it swallows the page's wheel events, so the override has to win over the
    inline style. */
-.fx-layer-effect > canvas[layoutsubtree] > div {
+.fx-layer-effect > canvas[layoutsubtree] > div,
+.fx-layer-effect > canvas[content="drawable"] > div {
   overflow: visible !important;
 }
 
