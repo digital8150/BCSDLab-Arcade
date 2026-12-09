@@ -55,6 +55,26 @@ jobs:
           chmod 600 "$HOME/.ssh/preview_key"
           ssh-keyscan -H "$SSH_HOST" >> "$HOME/.ssh/known_hosts"
 
+      - name: Ensure Cloudflare DNS record
+        if: steps.pr.outputs.number != ''
+        continue-on-error: true
+        env:
+          DNS_KEY: ${{ secrets.CF_DNS_SSH_KEY }}
+          DNS_HOST: ${{ secrets.CF_DNS_SSH_HOST }}
+          DNS_PORT: ${{ secrets.CF_DNS_SSH_PORT }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DNS_KEY" > "$HOME/.ssh/dns_key"
+          chmod 600 "$HOME/.ssh/dns_key"
+          ssh-keyscan -p "$DNS_PORT" -H "$DNS_HOST" >> "$HOME/.ssh/known_hosts"
+          # The key is locked to a forced command on the DNS host: it can only
+          # add/remove pr-<number>-preview.codingbot.kr (proxied, fixed origin).
+          ssh -i "$HOME/.ssh/dns_key" -p "$DNS_PORT" \
+            -o BatchMode=yes -o IdentitiesOnly=yes \
+            "root@$DNS_HOST" "add $PR_NUMBER"
+
       - name: Deploy isolated preview
         if: steps.pr.outputs.number != ''
         id: deploy
@@ -111,6 +131,38 @@ jobs:
             gh pr comment "$PR_NUMBER" --repo "$REPOSITORY" --body "$body" >/dev/null
           fi
 
+      - name: Notify Discord
+        if: steps.pr.outputs.number != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_PREVIEW_WEBHOOK }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          DEPLOY_OUTPUT: ${{ steps.deploy.outputs.output }}
+        run: |
+          set -euo pipefail
+          url="$(printf '%s\n' "$DEPLOY_OUTPUT" | sed -n 's/^PREVIEW_URL=//p' | tail -n 1)"
+          pr="$(gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" \
+            --jq '{title: .title, url: .html_url, author: .user.login}')"
+          payload="$(jq -n --arg url "$url" --arg sha "${HEAD_SHA:0:7}" \
+            --arg n "$PR_NUMBER" --argjson pr "$pr" '{
+              username: "BCSDLab Arcade Preview",
+              allowed_mentions: {parse: []},
+              embeds: [{
+                title: "PR #\($n) preview ready",
+                url: $url,
+                description: "[\($pr.title)](\($pr.url))\n\n\($url)",
+                color: 5763719,
+                fields: [
+                  {name: "Author", value: $pr.author, inline: true},
+                  {name: "Commit", value: $sha, inline: true}
+                ]
+              }]
+            }')"
+          curl -fsS -H 'Content-Type: application/json' -d "$payload" "$WEBHOOK" >/dev/null
+
   cleanup:
     if: >-
       github.event_name == 'pull_request'
@@ -140,3 +192,21 @@ jobs:
             -o BatchMode=yes \
             "$SSH_USER@$SSH_HOST" \
             "sudo /usr/local/sbin/arcade-preview down '$PR_NUMBER'"
+
+      - name: Remove Cloudflare DNS record
+        if: always()
+        continue-on-error: true
+        env:
+          DNS_KEY: ${{ secrets.CF_DNS_SSH_KEY }}
+          DNS_HOST: ${{ secrets.CF_DNS_SSH_HOST }}
+          DNS_PORT: ${{ secrets.CF_DNS_SSH_PORT }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DNS_KEY" > "$HOME/.ssh/dns_key"
+          chmod 600 "$HOME/.ssh/dns_key"
+          ssh-keyscan -p "$DNS_PORT" -H "$DNS_HOST" >> "$HOME/.ssh/known_hosts"
+          ssh -i "$HOME/.ssh/dns_key" -p "$DNS_PORT" \
+            -o BatchMode=yes -o IdentitiesOnly=yes \
+            "root@$DNS_HOST" "remove $PR_NUMBER"

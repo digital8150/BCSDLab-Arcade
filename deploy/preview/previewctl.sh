@@ -9,7 +9,8 @@ BASE_ROOT="/home/ubuntu/arcade-previews"
 PRODUCTION_ROOT="/home/ubuntu/bcsdlabArcade/Unity-WebGL-IssuesTracker"
 PRODUCTION_ENV="$PRODUCTION_ROOT/server/.env"
 REPOSITORY_URL="https://github.com/digital8150/BCSDLab-Arcade.git"
-HOST_SUFFIX="preview.codingbot.kr"
+HOST_SUFFIX="preview.codingbot.kr" # legacy wildcard cert/catch-all
+HOST_ZONE="codingbot.kr"
 ASSET_ROOT="/usr/local/share/arcade-preview"
 APACHE_AVAILABLE="/etc/apache2/sites-available"
 APACHE_ENABLED="/etc/apache2/sites-enabled"
@@ -38,7 +39,7 @@ paths_for_pr() {
   COMPOSE="$ROOT/compose.yml"
   PROJECT="arcade-preview-pr-$pr"
   IMAGE="arcade-preview-pr-$pr:latest"
-  HOST="pr-$pr.$HOST_SUFFIX"
+  HOST="pr-$pr-preview.$HOST_ZONE" # single-label host: covered by Cloudflare Universal SSL
   APACHE_NAME="arcade-preview-pr-$pr.conf"
   APACHE_CONF="$APACHE_AVAILABLE/$APACHE_NAME"
   APACHE_LINK="$APACHE_ENABLED/$APACHE_NAME"
@@ -331,7 +332,7 @@ down() {
   fi
   apache2ctl configtest
   systemctl reload apache2
-  echo "PREVIEW_REMOVED=pr-$PR.$HOST_SUFFIX"
+  echo "PREVIEW_REMOVED=$HOST"
 }
 
 case "${1:-}" in

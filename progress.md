@@ -54,6 +54,15 @@ git diff --check
 - SDK v2 uses short-lived game-scoped tokens and is separate from legacy HMAC; generated SDKs must not embed site JWTs or game secrets.
 - Addressables URLs use immutable `gameId` + mandatory channel; hashed filenames are immutable-cacheable, unhashed files revalidate, and content remains decoupled from the runtime SDK.
 
+## 2026-12-09 — CI/CD recovery and preview rework
+
+- Deploy was failing: `ORACLE_HOST` secret held a stale IP and the CI key had been dropped from server `authorized_keys`. Secrets reset (`ORACLE_HOST`=origin IP, `ORACLE_USER`, new `ORACLE_SSH_KEY`); `authorized_keys` backed up as `*.bak-20261209`. If the origin IP changes, update `ORACLE_HOST` and `ORIGIN_IP` in `/usr/local/sbin/arcade-preview-dns` on note20.
+- `pr-preview.yml` must SSH to the IP secret, never `upload.codingbot.kr` (Cloudflare-proxied, port 22 closed). Workflow-file pushes need the `gh` token `workflow` scope.
+- Previews now live at `https://pr-<N>-preview.codingbot.kr` (orange cloud, origin IP hidden; zone SSL accepts the origin's non-matching wildcard cert). Controller `/usr/local/sbin/arcade-preview` is installed by hand from `deploy/preview/previewctl.sh` (backup `*.bak-20261209`); catch-all conf also needs a manual install + apache reload.
+- DNS is created/removed by the workflow over SSH to note20 with a forced-command key (`CF_DNS_SSH_*` secrets; wrapper `/usr/local/sbin/arcade-preview-dns` only allows `add|remove <PR>`, fixed origin IP, calls `cf-domain`).
+- Deploy result is also posted to Discord (`DISCORD_PREVIEW_WEBHOOK` secret); PR comment (with dashboard login link) is unchanged.
+- Open: BCSDLab consent to publish repo, no LICENSE, rate limiting / upload validation still unimplemented.
+
 ## 2026-12-09 — Repo rename and public-readiness cleanup
 
 - GitHub repo renamed `Unity-WebGL-IssuesTracker` -> `BCSDLab-Arcade` (stays PUBLIC); old URL redirects. Never create a new repo under the old name.
